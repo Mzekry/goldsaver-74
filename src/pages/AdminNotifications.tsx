@@ -32,7 +32,17 @@ interface Campaign {
   created_at: string;
   scheduled_for: string;
   target: string;
+  // 'auto' = sent by the price-watch cron, 'manual' = composed here. Older
+  // rows predate the column and come back as undefined → treated as manual.
+  source?: 'manual' | 'auto';
 }
+
+type SourceFilter = 'all' | 'manual' | 'auto';
+const SOURCE_TABS: { value: SourceFilter; label: string }[] = [
+  { value: 'all',    label: 'الكل' },
+  { value: 'manual', label: 'يدوية' },
+  { value: 'auto',   label: 'تلقائية' },
+];
 
 function SecretGate({ onUnlock }: { onUnlock: (secret: string) => void }) {
   const [value, setValue] = useState('');
@@ -84,11 +94,15 @@ export default function AdminNotifications() {
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+  // Automated price alerts fire several times a week, so without a filter they
+  // would bury the handful of manual campaigns this page exists to send.
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
-  const loadCampaigns = async (currentSecret: string) => {
+  const loadCampaigns = async (currentSecret: string, source: SourceFilter = sourceFilter) => {
     setLoadingCampaigns(true);
     try {
-      const res = await fetch(`${FUNCTIONS_URL}/send-campaign`, {
+      const qs = source === 'all' ? '' : `?source=${source}`;
+      const res = await fetch(`${FUNCTIONS_URL}/send-campaign${qs}`, {
         headers: { 'x-admin-secret': currentSecret },
       });
       const json = await res.json();
@@ -101,8 +115,8 @@ export default function AdminNotifications() {
   };
 
   useEffect(() => {
-    if (secret) loadCampaigns(secret);
-  }, [secret]);
+    if (secret) loadCampaigns(secret, sourceFilter);
+  }, [secret, sourceFilter]);
 
   const handleUnlock = (value: string) => {
     sessionStorage.setItem(SECRET_KEY, value);
@@ -357,18 +371,39 @@ export default function AdminNotifications() {
         </form>
 
         <section>
-          <h2 className="font-headline-md text-headline-md font-bold text-primary mb-4">آخر الحملات</h2>
+          <h2 className="font-headline-md text-headline-md font-bold text-primary mb-4">آخر الإشعارات</h2>
+          <div className="flex gap-2 mb-4">
+            {SOURCE_TABS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => setSourceFilter(t.value)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  sourceFilter === t.value
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-white text-on-surface-variant border-outline-variant/40 hover:border-primary/40'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           {loadingCampaigns ? (
             <p className="text-on-surface-variant text-center py-8">جاري التحميل...</p>
           ) : campaigns.length === 0 ? (
-            <p className="text-on-surface-variant text-center py-8">لا توجد حملات بعد</p>
+            <p className="text-on-surface-variant text-center py-8">لا توجد إشعارات بعد</p>
           ) : (
             <div className="space-y-3">
               {campaigns.map((c) => (
                 <div key={c.id} className="bg-white rounded-xl p-4 shadow-[0px_2px_8px_rgba(10,31,68,0.04)] border border-outline-variant/20">
                   <div className="flex justify-between items-start mb-2">
-                    <p className="font-label-md text-label-md font-bold text-on-surface">{c.title}</p>
-                    <span className={`text-xs px-2 py-1 rounded-full ${c.status === 'sent' ? 'bg-primary-container/20 text-primary' : c.status === 'failed' ? 'bg-error/10 text-error' : 'bg-outline-variant/20 text-on-surface-variant'}`}>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {c.source === 'auto' && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-outline-variant/20 text-on-surface-variant shrink-0">تلقائي</span>
+                      )}
+                      <p className="font-label-md text-label-md font-bold text-on-surface">{c.title}</p>
+                    </div>
+                    <span className={`shrink-0 text-xs px-2 py-1 rounded-full ${c.status === 'sent' ? 'bg-primary-container/20 text-primary' : c.status === 'failed' ? 'bg-error/10 text-error' : 'bg-outline-variant/20 text-on-surface-variant'}`}>
                       {c.status === 'sent' ? 'أُرسلت' : c.status === 'failed' ? 'فشلت' : 'قيد الانتظار'}
                     </span>
                   </div>
