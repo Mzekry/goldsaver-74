@@ -1,0 +1,12 @@
+// The live site (privacy/terms/download pages + the notification composer) is a
+// static-assets-only Worker. Deploy = `npm run build && npx wrangler@4 deploy`.
+// Pushing to GitHub does NOT deploy it (the Worker was created by CLI upload).
+{
+  "name": "gold-wealth-eg",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    // React-router SPA: unknown paths (e.g. /admin/notifications) serve index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
