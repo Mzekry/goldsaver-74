@@ -18,6 +18,9 @@ const TARGETS = [
   { value: '/settings', label: 'الإعدادات' },
   { value: '/notifications', label: 'الإشعارات' },
   { value: '/add-record', label: 'إضافة سجل' },
+  { value: '/returns', label: 'عوائدي' },
+  { value: '/alerts', label: 'تنبيهات الأسعار' },
+  { value: '/golden', label: 'العضوية الذهبية' },
 ];
 
 interface Campaign {
